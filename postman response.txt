@@ -1,0 +1,448 @@
+# POSTMAN API TESTING GUIDE
+# DecisioCore Decision Intelligence System
+# All API Endpoints with Examples
+
+========================================
+SETUP INSTRUCTIONS
+========================================
+
+1. Base URL: http://localhost:5000
+2. Make sure your Flask app is running: python app_improved.py
+3. Ensure MySQL database is running with proper credentials in .env file
+
+========================================
+ENDPOINT 1: API DOCUMENTATION
+========================================
+
+METHOD: GET
+URL: http://localhost:5000/
+
+HEADERS:
+(None required)
+
+BODY:
+(None)
+
+EXPECTED RESPONSE (200 OK):
+{
+    "endpoints": {
+        "GET /decision/<decision_id>": "Get decision details",
+        "GET /manual-reviews": "Get pending manual reviews",
+        "GET /statistics": "Get system statistics",
+        "POST /decision/evaluate": "Evaluate a new transaction decision"
+    },
+    "message": "DecisioCore Decision Intelligence System",
+    "version": "1.0"
+}
+
+========================================
+ENDPOINT 2: EVALUATE DECISION (Main Endpoint)
+========================================
+
+METHOD: POST
+URL: http://localhost:5000/decision/evaluate
+
+HEADERS:
+Content-Type: application/json
+
+---------- TEST CASE 1: HIGH CONFIDENCE + LOW RISK (Should APPROVE) ----------
+
+BODY (raw JSON):
+{
+    "user_id": "USER_001",
+    "transaction_amount": 25000,
+    "frequency_last_24h": 3,
+    "historical_success_rate": 0.95,
+    "anomaly_score": 0.2
+}
+
+EXPECTED RESPONSE (200 OK):
+{
+    "decision_id": "DEC-20260130145623-3421",
+    "transaction_id": 1,
+    "final_decision": "APPROVE",
+    "ml_prediction": "APPROVE",
+    "confidence": 0.87,
+    "confidence_zone": "HIGH_CONFIDENCE",
+    "risk_level": "LOW",
+    "decision_path": [
+        "High confidence in prediction"
+    ],
+    "timestamp": "2026-01-30T14:56:23.123456"
+}
+
+---------- TEST CASE 2: MEDIUM CONFIDENCE (Should MANUAL_REVIEW) ----------
+
+BODY (raw JSON):
+{
+    "user_id": "USER_002",
+    "transaction_amount": 75000,
+    "frequency_last_24h": 5,
+    "historical_success_rate": 0.82,
+    "anomaly_score": 0.45
+}
+
+EXPECTED RESPONSE (200 OK):
+{
+    "decision_id": "DEC-20260130150112-7845",
+    "transaction_id": 2,
+    "final_decision": "MANUAL_REVIEW",
+    "ml_prediction": "APPROVE",
+    "confidence": 0.68,
+    "confidence_zone": "MEDIUM_CONFIDENCE",
+    "risk_level": "MEDIUM",
+    "decision_path": [
+        "Medium confidence score",
+        "Elevated transaction amount",
+        "Unusual activity spike"
+    ],
+    "timestamp": "2026-01-30T15:01:12.234567"
+}
+
+---------- TEST CASE 3: LOW CONFIDENCE (Should REJECT) ----------
+
+BODY (raw JSON):
+{
+    "user_id": "USER_003",
+    "transaction_amount": 45000,
+    "frequency_last_24h": 8,
+    "historical_success_rate": 0.45,
+    "anomaly_score": 0.65
+}
+
+EXPECTED RESPONSE (200 OK):
+{
+    "decision_id": "DEC-20260130151045-2134",
+    "transaction_id": 3,
+    "final_decision": "REJECT",
+    "ml_prediction": "REJECT",
+    "confidence": 0.42,
+    "confidence_zone": "LOW_CONFIDENCE",
+    "risk_level": "MEDIUM",
+    "decision_path": [
+        "Low confidence detected",
+        "Unusual activity spike"
+    ],
+    "timestamp": "2026-01-30T15:10:45.345678"
+}
+
+---------- TEST CASE 4: HIGH RISK (Should REJECT even if ML says APPROVE) ----------
+
+BODY (raw JSON):
+{
+    "user_id": "USER_004",
+    "transaction_amount": 150000,
+    "frequency_last_24h": 2,
+    "historical_success_rate": 0.88,
+    "anomaly_score": 0.75
+}
+
+EXPECTED RESPONSE (200 OK):
+{
+    "decision_id": "DEC-20260130152234-9876",
+    "transaction_id": 4,
+    "final_decision": "REJECT",
+    "ml_prediction": "APPROVE",
+    "confidence": 0.73,
+    "confidence_zone": "MEDIUM_CONFIDENCE",
+    "risk_level": "HIGH",
+    "decision_path": [
+        "Medium confidence score",
+        "High transaction value",
+        "High anomaly detected",
+        "ML prediction overridden (ML suggested: APPROVE)"
+    ],
+    "timestamp": "2026-01-30T15:22:34.456789"
+}
+
+---------- TEST CASE 5: MISSING REQUIRED FIELD (Should Return 400 Error) ----------
+
+BODY (raw JSON):
+{
+    "user_id": "USER_005",
+    "transaction_amount": 30000
+}
+
+EXPECTED RESPONSE (400 BAD REQUEST):
+{
+    "error": "Missing required field: frequency_last_24h"
+}
+
+---------- TEST CASE 6: EDGE CASE - Exactly at Threshold ----------
+
+BODY (raw JSON):
+{
+    "user_id": "USER_006",
+    "transaction_amount": 50000,
+    "frequency_last_24h": 10,
+    "historical_success_rate": 0.75,
+    "anomaly_score": 0.4
+}
+
+EXPECTED RESPONSE (200 OK):
+{
+    "decision_id": "DEC-20260130153456-5432",
+    "transaction_id": 5,
+    "final_decision": "MANUAL_REVIEW",
+    "ml_prediction": "APPROVE",
+    "confidence": 0.65,
+    "confidence_zone": "MEDIUM_CONFIDENCE",
+    "risk_level": "MEDIUM",
+    "decision_path": [
+        "Medium confidence score",
+        "Elevated transaction amount",
+        "Unusual activity spike",
+        "Abnormal transaction frequency"
+    ],
+    "timestamp": "2026-01-30T15:34:56.567890"
+}
+
+========================================
+ENDPOINT 3: GET SPECIFIC DECISION DETAILS
+========================================
+
+METHOD: GET
+URL: http://localhost:5000/decision/DEC-20260130145623-3421
+
+HEADERS:
+(None required)
+
+BODY:
+(None)
+
+NOTE: Replace "DEC-20260130145623-3421" with actual decision_id from previous POST request
+
+EXPECTED RESPONSE (200 OK):
+{
+    "id": 1,
+    "decision_id": "DEC-20260130145623-3421",
+    "transaction_id": 1,
+    "ml_prediction": "APPROVE",
+    "ml_confidence": 0.87,
+    "confidence_zone": "HIGH_CONFIDENCE",
+    "final_decision": "APPROVE",
+    "risk_level": "LOW",
+    "created_at": "2026-01-30T14:56:23",
+    "user_id": "USER_001",
+    "transaction_amount": 25000.00,
+    "anomaly_score": 0.20,
+    "override_reasons": []
+}
+
+---------- ERROR CASE: Decision Not Found ----------
+
+METHOD: GET
+URL: http://localhost:5000/decision/DEC-INVALID-12345
+
+EXPECTED RESPONSE (404 NOT FOUND):
+{
+    "error": "Decision not found"
+}
+
+========================================
+ENDPOINT 4: GET PENDING MANUAL REVIEWS
+========================================
+
+METHOD: GET
+URL: http://localhost:5000/manual-reviews
+
+HEADERS:
+(None required)
+
+BODY:
+(None)
+
+EXPECTED RESPONSE (200 OK):
+{
+    "pending_reviews": [
+        {
+            "id": 1,
+            "decision_id": 2,
+            "status": "PENDING",
+            "reviewer_id": null,
+            "review_notes": null,
+            "reviewed_at": null,
+            "created_at": "2026-01-30T15:01:12",
+            "decision_id": "DEC-20260130150112-7845",
+            "final_decision": "MANUAL_REVIEW",
+            "user_id": "USER_002",
+            "transaction_amount": 75000.00
+        },
+        {
+            "id": 2,
+            "decision_id": 5,
+            "status": "PENDING",
+            "reviewer_id": null,
+            "review_notes": null,
+            "reviewed_at": null,
+            "created_at": "2026-01-30T15:34:56",
+            "decision_id": "DEC-20260130153456-5432",
+            "final_decision": "MANUAL_REVIEW",
+            "user_id": "USER_006",
+            "transaction_amount": 50000.00
+        }
+    ],
+    "count": 2
+}
+
+---------- CASE: No Pending Reviews ----------
+
+EXPECTED RESPONSE (200 OK):
+{
+    "pending_reviews": [],
+    "count": 0
+}
+
+========================================
+ENDPOINT 5: GET SYSTEM STATISTICS
+========================================
+
+METHOD: GET
+URL: http://localhost:5000/statistics
+
+HEADERS:
+(None required)
+
+BODY:
+(None)
+
+EXPECTED RESPONSE (200 OK):
+{
+    "total_decisions": 5,
+    "decision_breakdown": [
+        {
+            "final_decision": "APPROVE",
+            "count": 1
+        },
+        {
+            "final_decision": "MANUAL_REVIEW",
+            "count": 2
+        },
+        {
+            "final_decision": "REJECT",
+            "count": 2
+        }
+    ],
+    "pending_manual_reviews": 2,
+    "top_override_reasons": [
+        {
+            "override_reason": "Medium confidence score | Elevated transaction amount | Unusual activity spike",
+            "count": 1
+        },
+        {
+            "override_reason": "Low confidence detected | Unusual activity spike",
+            "count": 1
+        },
+        {
+            "override_reason": "Medium confidence score | High transaction value | High anomaly detected | ML prediction overridden (ML suggested: APPROVE)",
+            "count": 1
+        }
+    ]
+}
+
+---------- CASE: Empty Database ----------
+
+EXPECTED RESPONSE (200 OK):
+{
+    "total_decisions": 0,
+    "decision_breakdown": [],
+    "pending_manual_reviews": 0,
+    "top_override_reasons": []
+}
+
+========================================
+POSTMAN COLLECTION TESTING SEQUENCE
+========================================
+
+Recommended testing order:
+
+1. Test GET / (Documentation) - Verify API is running
+2. Test POST /decision/evaluate with TEST CASE 1 (APPROVE)
+3. Test POST /decision/evaluate with TEST CASE 2 (MANUAL_REVIEW)
+4. Test POST /decision/evaluate with TEST CASE 3 (REJECT)
+5. Test POST /decision/evaluate with TEST CASE 4 (Override)
+6. Test POST /decision/evaluate with TEST CASE 5 (Validation Error)
+7. Test GET /decision/<decision_id> with decision_id from step 2
+8. Test GET /manual-reviews (Should show decisions from steps 3 and 6)
+9. Test GET /statistics (Should show summary of all decisions)
+
+========================================
+TROUBLESHOOTING
+========================================
+
+ERROR: Connection refused
+→ Make sure Flask app is running on port 5000
+
+ERROR: Database connection failed
+→ Check .env file has correct MySQL credentials
+→ Verify MySQL service is running
+
+ERROR: 500 Internal Server Error
+→ Check Flask console for detailed error logs
+→ Verify database tables are created properly
+
+ERROR: Model file not found
+→ Ensure models/rfc.pkl exists in the correct directory
+
+========================================
+POSTMAN ENVIRONMENT VARIABLES (Optional)
+========================================
+
+You can create a Postman environment with these variables:
+
+base_url = http://localhost:5000
+decision_id = (Save from POST response, use in GET request)
+
+Then use:
+- URL: {{base_url}}/decision/evaluate
+- URL: {{base_url}}/decision/{{decision_id}}
+
+========================================
+AUTOMATED TESTING SCRIPT
+========================================
+
+You can also use this Python script to test all endpoints:
+
+import requests
+import json
+
+BASE_URL = "http://localhost:5000"
+
+# Test 1: Documentation
+response = requests.get(f"{BASE_URL}/")
+print("Test 1 - Documentation:", response.status_code)
+print(json.dumps(response.json(), indent=2))
+
+# Test 2: Evaluate Decision
+payload = {
+    "user_id": "USER_TEST",
+    "transaction_amount": 50000,
+    "frequency_last_24h": 5,
+    "historical_success_rate": 0.85,
+    "anomaly_score": 0.35
+}
+response = requests.post(f"{BASE_URL}/decision/evaluate", json=payload)
+print("\nTest 2 - Evaluate Decision:", response.status_code)
+result = response.json()
+print(json.dumps(result, indent=2))
+
+decision_id = result.get('decision_id')
+
+# Test 3: Get Decision Details
+response = requests.get(f"{BASE_URL}/decision/{decision_id}")
+print("\nTest 3 - Get Decision:", response.status_code)
+print(json.dumps(response.json(), indent=2))
+
+# Test 4: Get Manual Reviews
+response = requests.get(f"{BASE_URL}/manual-reviews")
+print("\nTest 4 - Manual Reviews:", response.status_code)
+print(json.dumps(response.json(), indent=2))
+
+# Test 5: Get Statistics
+response = requests.get(f"{BASE_URL}/statistics")
+print("\nTest 5 - Statistics:", response.status_code)
+print(json.dumps(response.json(), indent=2))
+
+========================================
+END OF POSTMAN TESTING GUIDE
+========================================
